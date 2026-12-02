@@ -863,7 +863,7 @@ class Their_Story {
             if (self::story_is_closed($story->ID)) continue;
             $pending = get_posts(array(
                 'post_type'      => 'story_submission',
-                'post_status'    => 'pending',
+                'post_status'    => 'draft',
                 'posts_per_page' => -1,
                 'meta_query'     => array(array(
                     'key'   => '_submission_story_id',
@@ -1325,6 +1325,21 @@ class Their_Story {
                 $can_close_story = $can_moderate || $is_storyteller;
 
                 $story_closed = self::story_is_closed((int) $post->ID);
+
+                $customer_pending_count = 0;
+                if ($is_storyteller && !$story_closed) {
+                    $customer_pending_count = count(get_posts(array(
+                        'post_type'      => 'story_submission',
+                        'post_status'    => 'draft',
+                        'posts_per_page' => -1,
+                        'fields'         => 'ids',
+                        'meta_query'     => array(array(
+                            'key'   => '_submission_story_id',
+                            'value' => (int) $post->ID,
+                        )),
+                    )));
+                }
+
                 wp_localize_script('their-story-frontend', 'theirStoryFrontend', array(
                     'ajaxUrl' => admin_url('admin-ajax.php'),
                     'storyId' => $post->ID,
@@ -1332,6 +1347,7 @@ class Their_Story {
                     'moderateNonce' => wp_create_nonce('their_story_moderate_submission'),
                     'bulkApproveNonce' => wp_create_nonce('their_story_bulk_approve'),
                     'closeNonce' => wp_create_nonce('their_story_close_story'),
+                    'pendingCustomerApprovals' => $customer_pending_count,
                     'canModerate' => $can_moderate,
                     'canCloseStory' => $can_close_story,
                     'isStoryClosed' => $story_closed,
@@ -1711,15 +1727,19 @@ class Their_Story {
         }
         
         if ($action === 'approve') {
+            $is_admin = in_array('administrator', (array) $current_user->roles);
+            // Admin approves pending → draft (passes to customer review).
+            // Customer approves draft → publish (shows on page).
+            $new_status = ($is_admin && $submission->post_status === 'pending') ? 'draft' : 'publish';
             wp_update_post(array(
                 'ID' => $submission_id,
-                'post_status' => 'publish'
+                'post_status' => $new_status,
             ));
-            
+
             if ($story_id) {
                 $this->invalidate_csv_cache($story_id);
             }
-            
+
             wp_send_json_success(array('message' => __('Submission approved.', 'their-story')));
         } elseif ($action === 'delete') {
             $image_ids = get_post_meta($submission_id, '_submission_image_ids', true);
@@ -1764,19 +1784,23 @@ class Their_Story {
             wp_send_json_error(array('message' => __('This story has been closed.', 'their-story')));
         }
 
+        // Admin bulk-approves pending → draft; storyteller bulk-approves draft → publish.
+        $from_status = $is_admin ? 'pending' : 'draft';
+        $to_status   = $is_admin ? 'draft'   : 'publish';
+
         $pending = get_posts(array(
-            'post_type'   => 'story_submission',
-            'post_status' => 'pending',
+            'post_type'      => 'story_submission',
+            'post_status'    => $from_status,
             'posts_per_page' => -1,
-            'fields' => 'ids',
-            'meta_query' => array(array(
+            'fields'         => 'ids',
+            'meta_query'     => array(array(
                 'key'   => '_submission_story_id',
                 'value' => $story_id,
             )),
         ));
 
         foreach ($pending as $sub_id) {
-            wp_update_post(array('ID' => $sub_id, 'post_status' => 'publish'));
+            wp_update_post(array('ID' => $sub_id, 'post_status' => $to_status));
         }
 
         $this->invalidate_csv_cache($story_id);
@@ -1816,7 +1840,7 @@ class Their_Story {
     public static function get_story_submissions_static($story_id, $approved_only = false) {
         $args = array(
             'post_type' => 'story_submission',
-            'post_status' => $approved_only ? 'publish' : array('publish', 'pending'),
+            'post_status' => $approved_only ? 'publish' : array('publish', 'draft', 'pending'),
             'posts_per_page' => -1,
             'orderby' => 'date',
             'order' => 'DESC',
@@ -1843,14 +1867,14 @@ class Their_Story {
     public function get_all_submissions() {
         $args = array(
             'post_type' => 'story_submission',
-            'post_status' => array('publish', 'pending'),
+            'post_status' => array('publish', 'draft', 'pending'),
             'posts_per_page' => -1,
             'orderby' => 'date',
             'order' => 'DESC'
         );
-        
+
         $submissions = get_posts($args);
-        
+
         foreach ($submissions as $submission) {
             $submission->submission_name = get_post_meta($submission->ID, '_submission_name', true);
             $image_ids = get_post_meta($submission->ID, '_submission_image_ids', true);
