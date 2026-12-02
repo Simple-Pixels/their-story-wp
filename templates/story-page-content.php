@@ -104,7 +104,7 @@ $contribution_inviter = $storyteller ? $storyteller->display_name : __('the orga
     <?php endif; ?>
 
     <?php
-    // Reusable function to render a pending-submission list.
+    if ( ! function_exists('their_story_render_pending_list') ) :
     function their_story_render_pending_list($submissions, $story_id, $approve_label, $decline_label, $approve_all_label) { ?>
         <div class="their-story-pending-list">
             <?php foreach ($submissions as $submission) :
@@ -151,6 +151,7 @@ $contribution_inviter = $storyteller ? $storyteller->display_name : __('the orga
             </button>
         </div>
     <?php }
+    endif;
     ?>
 
     <?php if ($is_admin && !empty($pending_submissions) && !$is_story_closed) : ?>
