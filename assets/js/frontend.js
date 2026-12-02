@@ -210,11 +210,21 @@
                         if (response.success) {
                             const el = submissionItem || btn.closest('.their-story-submission-item');
                             if (el) {
+                                const section = el.closest('.their-story-moderation-section');
                                 el.style.opacity = '0';
                                 el.style.transition = 'opacity 0.3s';
                                 setTimeout(function() {
                                     el.remove();
-                                    if (action === 'approve') location.reload();
+                                    if (action === 'approve') {
+                                        location.reload();
+                                    } else if (section) {
+                                        const remaining = section.querySelectorAll('.their-story-submission-item');
+                                        if (remaining.length === 0) {
+                                            section.style.transition = 'opacity 0.3s';
+                                            section.style.opacity = '0';
+                                            setTimeout(function() { section.remove(); }, 300);
+                                        }
+                                    }
                                 }, 300);
                             }
                         } else {
