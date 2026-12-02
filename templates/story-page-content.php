@@ -332,12 +332,12 @@ $contribution_inviter = $storyteller ? $storyteller->display_name : __('the orga
     <div class="their-story-modal-backdrop" tabindex="-1" id="their-story-close-warning-backdrop"></div>
     <div class="their-story-modal-panel" role="dialog" aria-modal="true" aria-labelledby="their-story-close-warning-title" style="max-width:440px;">
         <div class="their-story-modal-header">
-            <h2 id="their-story-close-warning-title" class="their-story-modal-title"><?php esc_html_e('Submissions awaiting approval', 'their-story'); ?></h2>
+            <h2 id="their-story-close-warning-title" class="their-story-modal-title" style="font-family:'Diolce',Georgia,serif;font-style:italic;"><?php esc_html_e('Submissions awaiting approval', 'their-story'); ?></h2>
         </div>
         <div class="their-story-modal-body">
             <p id="their-story-close-warning-msg"></p>
         </div>
-        <div class="their-story-modal-actions" style="display:flex;gap:0.75rem;flex-wrap:wrap;">
+        <div class="their-story-modal-actions" style="display:flex;gap:0.75rem;flex-wrap:wrap;padding:20px;">
             <button type="button" id="their-story-close-approve-all-btn" class="their-story-btn their-story-btn-primary" style="flex:1;">
                 <?php esc_html_e('Approve all &amp; close', 'their-story'); ?>
             </button>
