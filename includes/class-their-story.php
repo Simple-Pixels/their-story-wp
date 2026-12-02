@@ -30,6 +30,7 @@ class Their_Story {
         add_action('wp_ajax_their_story_submit_message', array($this, 'ajax_submit_message'));
         add_action('wp_ajax_nopriv_their_story_submit_message', array($this, 'ajax_submit_message'));
         add_action('wp_ajax_their_story_moderate_submission', array($this, 'ajax_moderate_submission'));
+        add_action('wp_ajax_their_story_bulk_approve_submissions', array($this, 'ajax_bulk_approve_submissions'));
         add_action('wp_ajax_their_story_close_story', array($this, 'ajax_close_story'));
         add_action('wp_ajax_their_story_reopen_story', array($this, 'ajax_reopen_story'));
         add_action('admin_init', array($this, 'restrict_admin_access'));
@@ -1294,18 +1295,18 @@ class Their_Story {
                 );
                 
                 $current_user = wp_get_current_user();
-                $can_moderate = in_array('administrator', $current_user->roles);
-                
                 $storyteller_id = get_post_meta($post->ID, '_storyteller_id', true);
                 $is_storyteller = in_array('storyteller', $current_user->roles) && ($storyteller_id == $current_user->ID);
+                $can_moderate = in_array('administrator', $current_user->roles) || $is_storyteller;
                 $can_close_story = $can_moderate || $is_storyteller;
-                
+
                 $story_closed = self::story_is_closed((int) $post->ID);
                 wp_localize_script('their-story-frontend', 'theirStoryFrontend', array(
                     'ajaxUrl' => admin_url('admin-ajax.php'),
                     'storyId' => $post->ID,
                     'submitNonce' => wp_create_nonce('their_story_submit_message'),
                     'moderateNonce' => wp_create_nonce('their_story_moderate_submission'),
+                    'bulkApproveNonce' => wp_create_nonce('their_story_bulk_approve'),
                     'closeNonce' => wp_create_nonce('their_story_close_story'),
                     'canModerate' => $can_moderate,
                     'canCloseStory' => $can_close_story,
@@ -1662,13 +1663,19 @@ class Their_Story {
             wp_send_json_error(array('message' => __('Submission not found.', 'their-story')));
         }
         
+        $story_id = get_post_meta($submission_id, '_submission_story_id', true);
+
         $can_moderate = in_array('administrator', $current_user->roles);
-        
+        if (!$can_moderate && $story_id) {
+            $story_owner = get_post_meta((int) $story_id, '_storyteller_id', true);
+            if ($story_owner && (int) $story_owner === $current_user->ID && in_array('storyteller', (array) $current_user->roles)) {
+                $can_moderate = true;
+            }
+        }
+
         if (!$can_moderate) {
             wp_send_json_error(array('message' => __('You do not have permission to moderate this submission.', 'their-story')));
         }
-        
-        $story_id = get_post_meta($submission_id, '_submission_story_id', true);
         if ($story_id) {
             if (self::story_is_closed((int) $story_id)) {
                 if ($action === 'approve') {
@@ -1709,6 +1716,57 @@ class Their_Story {
         }
     }
     
+    public function ajax_bulk_approve_submissions() {
+        if (!isset($_POST['nonce']) || !wp_verify_nonce($_POST['nonce'], 'their_story_bulk_approve')) {
+            wp_send_json_error(array('message' => __('Security check failed.', 'their-story')));
+        }
+
+        $current_user = wp_get_current_user();
+        $story_id = isset($_POST['story_id']) ? intval($_POST['story_id']) : 0;
+
+        if (!$story_id) {
+            wp_send_json_error(array('message' => __('Invalid request.', 'their-story')));
+        }
+
+        $is_admin = in_array('administrator', (array) $current_user->roles);
+        $story_owner = get_post_meta($story_id, '_storyteller_id', true);
+        $is_owner = $story_owner && (int) $story_owner === $current_user->ID && in_array('storyteller', (array) $current_user->roles);
+
+        if (!$is_admin && !$is_owner) {
+            wp_send_json_error(array('message' => __('You do not have permission to approve submissions for this story.', 'their-story')));
+        }
+
+        if (self::story_is_closed($story_id)) {
+            wp_send_json_error(array('message' => __('This story has been closed.', 'their-story')));
+        }
+
+        $pending = get_posts(array(
+            'post_type'   => 'story_submission',
+            'post_status' => 'pending',
+            'posts_per_page' => -1,
+            'fields' => 'ids',
+            'meta_query' => array(array(
+                'key'   => '_submission_story_id',
+                'value' => $story_id,
+            )),
+        ));
+
+        foreach ($pending as $sub_id) {
+            wp_update_post(array('ID' => $sub_id, 'post_status' => 'publish'));
+        }
+
+        $this->invalidate_csv_cache($story_id);
+
+        wp_send_json_success(array(
+            'message' => sprintf(
+                /* translators: %d: number of approved submissions */
+                _n('%d submission approved.', '%d submissions approved.', count($pending), 'their-story'),
+                count($pending)
+            ),
+            'approved' => count($pending),
+        ));
+    }
+
     public function get_story_submissions($story_id, $approved_only = false) {
         return self::get_story_submissions_static($story_id, $approved_only);
     }

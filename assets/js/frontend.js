@@ -186,7 +186,8 @@
                         ? 'Are you sure you want to approve this submission?'
                         : 'Are you sure you want to delete this submission? This cannot be undone.';
 
-                    if (!confirm(confirmMessage)) return;
+                    const confirmLabel = action === 'approve' ? 'approve' : 'decline';
+                    if (!confirm('Are you sure you want to ' + confirmLabel + ' this submission?')) return;
 
                     const originalText = btn.textContent;
                     btn.disabled = true;
@@ -227,6 +228,45 @@
                         btn.disabled = false;
                         btn.textContent = originalText;
                     });
+                });
+            });
+        }
+
+        const approveAllBtn = document.getElementById('their-story-approve-all-btn');
+        if (approveAllBtn && theirStoryFrontend.canModerate) {
+            approveAllBtn.addEventListener('click', function() {
+                const storyId = approveAllBtn.dataset.storyId;
+                if (!confirm('Are you sure you want to approve all pending submissions?')) return;
+
+                const originalText = approveAllBtn.textContent;
+                approveAllBtn.disabled = true;
+                approveAllBtn.textContent = 'Approving...';
+
+                const body = new URLSearchParams({
+                    action: 'their_story_bulk_approve_submissions',
+                    story_id: storyId,
+                    nonce: theirStoryFrontend.bulkApproveNonce
+                });
+
+                fetch(theirStoryFrontend.ajaxUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: body.toString()
+                })
+                .then(function(response) { return response.json(); })
+                .then(function(response) {
+                    if (response.success) {
+                        location.reload();
+                    } else {
+                        alert(response.data.message || 'Error approving submissions.');
+                        approveAllBtn.disabled = false;
+                        approveAllBtn.textContent = originalText;
+                    }
+                })
+                .catch(function() {
+                    alert('An error occurred. Please try again.');
+                    approveAllBtn.disabled = false;
+                    approveAllBtn.textContent = originalText;
                 });
             });
         }

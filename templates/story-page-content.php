@@ -7,8 +7,8 @@ global $post;
 $story_id = $post->ID;
 $current_user = wp_get_current_user();
 $storyteller_id = get_post_meta($story_id, '_storyteller_id', true);
-$can_moderate = in_array('administrator', $current_user->roles);
 $is_storyteller = in_array('storyteller', $current_user->roles) && ($storyteller_id == $current_user->ID);
+$can_moderate = in_array('administrator', $current_user->roles) || $is_storyteller;
 $can_close_story = $can_moderate || $is_storyteller;
 $is_story_closed = Their_Story::story_is_closed($story_id);
 
@@ -105,7 +105,7 @@ $contribution_inviter = $storyteller ? $storyteller->display_name : __('the orga
     <?php if ($can_moderate && !empty($pending_submissions) && !$is_story_closed) : ?>
     <section class="their-story-moderation-section their-story-flow-section" aria-labelledby="their-story-pending-heading">
         <h2 id="their-story-pending-heading" class="their-story-section-title"><?php echo esc_html__('Pending submissions', 'their-story'); ?></h2>
-        <p class="their-story-section-lede"><?php echo esc_html__('Review and approve messages before they appear below.', 'their-story'); ?></p>
+        <p class="their-story-section-lede"><?php echo esc_html__('Review and approve contributions before they appear below.', 'their-story'); ?></p>
         <div class="their-story-pending-list">
             <?php foreach ($pending_submissions as $submission) :
                 $submission_name = $submission->submission_name ? $submission->submission_name : get_post_meta($submission->ID, '_submission_name', true);
@@ -151,11 +151,16 @@ $contribution_inviter = $storyteller ? $storyteller->display_name : __('the orga
                             <?php echo esc_html__('Approve', 'their-story'); ?>
                         </button>
                         <button type="button" class="their-story-btn their-story-btn-delete" data-action="delete">
-                            <?php echo esc_html__('Delete', 'their-story'); ?>
+                            <?php echo esc_html__('Decline', 'their-story'); ?>
                         </button>
                     </div>
                 </div>
             <?php endforeach; ?>
+        </div>
+        <div class="their-story-bulk-actions">
+            <button type="button" id="their-story-approve-all-btn" class="their-story-btn their-story-btn-primary" data-story-id="<?php echo esc_attr($story_id); ?>">
+                <?php echo esc_html__('Approve All Pending', 'their-story'); ?>
+            </button>
         </div>
     </section>
     <?php endif; ?>

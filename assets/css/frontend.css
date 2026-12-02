@@ -637,6 +637,12 @@
     gap: 1.25rem;
 }
 
+.their-story-bulk-actions {
+    margin-top: 1.25rem;
+    display: flex;
+    justify-content: flex-end;
+}
+
 .their-story-share-info {
     display: flex;
     flex-direction: column;
