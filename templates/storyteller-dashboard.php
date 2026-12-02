@@ -99,6 +99,20 @@ $checkout_error = isset($_GET['their_story_error']) ? sanitize_key($_GET['their_
         <h1 class="their-story-portal-heading"><?php esc_html_e('Customer Portal', 'their-story'); ?></h1>
     </div>
 
+    <div class="ts-dashboard-tab-nav" role="tablist">
+        <button class="ts-dashboard-tab ts-dashboard-tab--active" role="tab" aria-selected="true" data-ts-tab="stories" id="ts-tab-btn-stories" aria-controls="ts-tab-panel-stories">
+            <?php esc_html_e('My Stories', 'their-story'); ?>
+        </button>
+        <button class="ts-dashboard-tab" role="tab" aria-selected="false" data-ts-tab="review" id="ts-tab-btn-review" aria-controls="ts-tab-panel-review">
+            <?php esc_html_e('Review Submissions', 'their-story'); ?>
+            <?php if ($total_pending > 0) : ?>
+                <span class="ts-tab-badge"><?php echo esc_html($total_pending); ?></span>
+            <?php endif; ?>
+        </button>
+    </div>
+
+    <div id="ts-tab-panel-stories" role="tabpanel" aria-labelledby="ts-tab-btn-stories">
+
     <?php if ($checkout_error === 'cart') : ?>
         <div class="their-story-notice their-story-notice-error">
             <?php esc_html_e('There was a problem adding the product to your cart. Please try again.', 'their-story'); ?>
@@ -195,6 +209,70 @@ $checkout_error = isset($_GET['their_story_error']) ? sanitize_key($_GET['their_
     <?php endif; ?>
 
     <?php endif; ?>
+
+    </div><!-- /#ts-tab-panel-stories -->
+
+    <div id="ts-tab-panel-review" role="tabpanel" aria-labelledby="ts-tab-btn-review" hidden>
+        <?php if (empty($pending_by_story)) : ?>
+            <div class="their-story-empty ts-review-empty">
+                <svg class="their-story-empty-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+                <p class="their-story-empty-text"><?php esc_html_e('No submissions waiting for review.', 'their-story'); ?></p>
+            </div>
+        <?php else : ?>
+            <?php foreach ($pending_by_story as $group) :
+                $story = $group['story'];
+                $submissions = $group['submissions'];
+            ?>
+            <div class="ts-review-story-group" data-story-id="<?php echo esc_attr($story->ID); ?>">
+                <div class="ts-review-story-header">
+                    <h3 class="ts-review-story-title"><?php echo esc_html($story->post_title); ?></h3>
+                    <button type="button" class="their-story-btn their-story-btn-primary ts-bulk-approve-btn" data-story-id="<?php echo esc_attr($story->ID); ?>">
+                        <?php echo esc_html(sprintf(
+                            /* translators: %d: number of pending submissions */
+                            _n('Approve all (%d)', 'Approve all (%d)', count($submissions), 'their-story'),
+                            count($submissions)
+                        )); ?>
+                    </button>
+                </div>
+                <div class="ts-review-submissions">
+                    <?php foreach ($submissions as $sub) :
+                        $sub_name   = get_post_meta($sub->ID, '_submission_name', true) ?: __('Anonymous', 'their-story');
+                        $image_ids  = get_post_meta($sub->ID, '_submission_image_ids', true) ?: array();
+                        $content    = wp_strip_all_tags($sub->post_content);
+                        $preview    = mb_strlen($content) > 200 ? mb_substr($content, 0, 200) . '…' : $content;
+                    ?>
+                    <div class="ts-review-item" data-submission-id="<?php echo esc_attr($sub->ID); ?>">
+                        <div class="ts-review-item-meta">
+                            <span class="ts-review-item-name"><?php echo esc_html($sub_name); ?></span>
+                            <span class="ts-review-item-date"><?php echo esc_html(date_i18n(get_option('date_format'), strtotime($sub->post_date))); ?></span>
+                            <?php if (!empty($image_ids)) : ?>
+                                <span class="ts-review-item-images">
+                                    <?php echo esc_html(sprintf(
+                                        /* translators: %d: number of photos */
+                                        _n('%d photo', '%d photos', count($image_ids), 'their-story'),
+                                        count($image_ids)
+                                    )); ?>
+                                </span>
+                            <?php endif; ?>
+                        </div>
+                        <p class="ts-review-item-preview"><?php echo esc_html($preview); ?></p>
+                        <div class="ts-review-item-actions">
+                            <button type="button" class="their-story-btn their-story-btn-approve ts-review-approve" data-action="approve" data-submission-id="<?php echo esc_attr($sub->ID); ?>">
+                                <?php esc_html_e('Approve', 'their-story'); ?>
+                            </button>
+                            <button type="button" class="their-story-btn their-story-btn-delete ts-review-decline" data-action="delete" data-submission-id="<?php echo esc_attr($sub->ID); ?>">
+                                <?php esc_html_e('Decline', 'their-story'); ?>
+                            </button>
+                        </div>
+                    </div>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+            <?php endforeach; ?>
+        <?php endif; ?>
+    </div><!-- /#ts-tab-panel-review -->
 
     <div class="their-story-dashboard-footer">
         <a class="their-story-logout-btn" href="<?php echo esc_url(wp_logout_url(home_url('/'))); ?>">

@@ -856,6 +856,29 @@ class Their_Story {
         $current_user = wp_get_current_user();
         $user_id = $current_user->ID;
         $stories = $this->get_user_stories($user_id);
+
+        // Fetch pending submissions grouped by story for the review tab.
+        $pending_by_story = array();
+        foreach ($stories as $story) {
+            if (self::story_is_closed($story->ID)) continue;
+            $pending = get_posts(array(
+                'post_type'      => 'story_submission',
+                'post_status'    => 'pending',
+                'posts_per_page' => -1,
+                'meta_query'     => array(array(
+                    'key'   => '_submission_story_id',
+                    'value' => $story->ID,
+                )),
+            ));
+            if (!empty($pending)) {
+                $pending_by_story[$story->ID] = array(
+                    'story'       => $story,
+                    'submissions' => $pending,
+                );
+            }
+        }
+        $total_pending = array_sum(array_map(function($g) { return count($g['submissions']); }, $pending_by_story));
+
         include THEIR_STORY_PLUGIN_DIR . 'templates/storyteller-dashboard.php';
     }
     
@@ -1202,6 +1225,7 @@ class Their_Story {
             'deleteNonce' => wp_create_nonce('their_story_delete_story'),
             'passwordNonce' => wp_create_nonce('their_story_update_password'),
             'moderateNonce' => wp_create_nonce('their_story_moderate_submission'),
+            'bulkApproveNonce' => wp_create_nonce('their_story_bulk_approve'),
             'reopenNonce' => wp_create_nonce('their_story_reopen_story'),
             'getProductsNonce' => wp_create_nonce('their_story_get_products'),
             'prepareCheckoutNonce' => wp_create_nonce('their_story_prepare_checkout'),
