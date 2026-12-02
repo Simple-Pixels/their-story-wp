@@ -2465,7 +2465,7 @@ class Their_Story {
      * @return string
      */
     private function csv_export_cache_key($story_id) {
-        return 'their_story_csv_rows_v2_' . (int) $story_id;
+        return 'their_story_csv_rows_v3_' . (int) $story_id;
     }
 
     /**
@@ -2580,7 +2580,8 @@ class Their_Story {
                 $row[] = $message;
                 $row[] = implode(' | ', $image_urls);
                 $row[] = date_i18n(get_option('date_format') . ' ' . get_option('time_format'), strtotime($submission->post_date));
-                $row[] = $submission->post_status === 'publish' ? __('Approved', 'their-story') : __('Pending', 'their-story');
+                $row[] = in_array($submission->post_status, array('draft', 'publish')) ? __('Yes', 'their-story') : __('No', 'their-story');
+                $row[] = $submission->post_status === 'publish' ? __('Yes', 'their-story') : __('No', 'their-story');
                 
                 $csv_data[] = $row;
             }
@@ -2613,7 +2614,8 @@ class Their_Story {
                 __('Message (stored)', 'their-story'),
                 __('Image URLs', 'their-story'),
                 __('Date Submitted', 'their-story'),
-                __('Status', 'their-story'),
+                __('Admin Approved', 'their-story'),
+                __('Customer Approved', 'their-story'),
             )
         );
         

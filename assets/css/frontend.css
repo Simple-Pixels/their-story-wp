@@ -375,6 +375,17 @@
     background: rgba(0, 0, 0, 0.04);
 }
 
+.their-story-btn-secondary {
+    background: #ffffff;
+    color: var(--ts-text);
+    border: 1px solid rgba(0, 0, 0, 0.2);
+}
+
+.their-story-btn-secondary:hover {
+    background: rgba(0, 0, 0, 0.04);
+    border-color: rgba(0, 0, 0, 0.3);
+}
+
 .their-story-btn-danger {
     background: var(--ts-danger);
     color: #ffffff;
@@ -383,6 +394,16 @@
 .their-story-btn-danger:hover {
     background: var(--ts-danger-hover);
     color: #ffffff;
+}
+
+/* Close-warning modal — keep button row tidy */
+#their-story-close-warning-modal .their-story-modal-actions {
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+#their-story-close-warning-modal .their-story-modal-actions > button {
+    min-width: 0;
 }
 
 .their-story-message {
