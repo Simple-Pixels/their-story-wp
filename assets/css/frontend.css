@@ -396,14 +396,58 @@
     color: #ffffff;
 }
 
-/* Close-warning modal — keep button row tidy */
+/* Close-warning modal — override any competing global/WooCommerce button rules */
 #their-story-close-warning-modal .their-story-modal-actions {
     flex-wrap: wrap;
     gap: 0.75rem;
 }
 
-#their-story-close-warning-modal .their-story-modal-actions > button {
-    min-width: 0;
+#their-story-close-warning-modal .their-story-btn {
+    font-family: 'Inter', system-ui, sans-serif !important;
+    font-size: 0.875rem !important;
+    font-weight: 600 !important;
+    padding: 0.65rem 1.35rem !important;
+    border-radius: 9999px !important;
+    cursor: pointer !important;
+    text-transform: none !important;
+    letter-spacing: normal !important;
+    line-height: 1.25 !important;
+    box-shadow: none !important;
+    min-width: 0 !important;
+}
+
+#their-story-close-warning-modal .their-story-btn-primary {
+    background: var(--ts-accent) !important;
+    background-image: none !important;
+    color: var(--ts-text) !important;
+    border: 1px solid transparent !important;
+}
+
+#their-story-close-warning-modal .their-story-btn-primary:hover {
+    background: var(--ts-accent-hover) !important;
+}
+
+#their-story-close-warning-modal .their-story-btn-secondary {
+    background: #ffffff !important;
+    background-image: none !important;
+    color: var(--ts-text) !important;
+    border: 1px solid rgba(0, 0, 0, 0.2) !important;
+}
+
+#their-story-close-warning-modal .their-story-btn-secondary:hover {
+    background: rgba(0, 0, 0, 0.04) !important;
+    border-color: rgba(0, 0, 0, 0.3) !important;
+}
+
+#their-story-close-warning-modal .their-story-btn-outline {
+    background: transparent !important;
+    background-image: none !important;
+    color: var(--ts-text) !important;
+    border: 1px solid rgba(0, 0, 0, 0.2) !important;
+}
+
+#their-story-close-warning-modal .their-story-btn-outline:hover {
+    background: rgba(0, 0, 0, 0.04) !important;
 }
 
 .their-story-message {
