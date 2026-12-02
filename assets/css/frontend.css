@@ -1,4 +1,4 @@
-.their-story-page-content {
+:root {
     --ts-bg: #faf4f0;
     --ts-accent: #e6b3a1;
     --ts-accent-hover: #d49a87;
@@ -12,6 +12,9 @@
     --ts-danger: #b91c1c;
     --ts-danger-hover: #991b1b;
     --ts-display-font: 'Diolce', Georgia, 'Times New Roman', serif;
+}
+
+.their-story-page-content {
 
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
     color: var(--ts-text);
