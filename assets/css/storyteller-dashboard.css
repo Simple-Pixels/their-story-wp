@@ -1108,3 +1108,118 @@ body.ts-wizard-open {
     margin-top: 0.75rem;
     text-align: center;
 }
+
+/* ---- Dashboard tabs ---- */
+.ts-dashboard-tab-nav {
+    display: flex;
+    gap: 0.25rem;
+    margin-bottom: 1.75rem;
+    border-bottom: 2px solid rgba(0,0,0,0.08);
+    padding-bottom: 0;
+}
+
+.ts-dashboard-tab {
+    background: none;
+    border: none;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -2px;
+    padding: 0.6rem 1.1rem;
+    font-family: 'Inter', sans-serif;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    color: var(--their-story-brand-muted, rgba(0,0,0,0.55));
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    transition: color 0.15s;
+}
+
+.ts-dashboard-tab:hover {
+    color: var(--their-story-brand-text, #000);
+}
+
+.ts-dashboard-tab--active {
+    color: var(--their-story-brand-text, #000);
+    border-bottom-color: var(--their-story-brand-text, #000);
+}
+
+.ts-tab-badge {
+    background: var(--their-story-brand-accent, #e6b3a1);
+    color: #fff;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1;
+    padding: 0.2em 0.5em;
+    border-radius: 999px;
+    min-width: 1.25rem;
+    text-align: center;
+}
+
+/* ---- Review tab ---- */
+.ts-review-empty {
+    padding: 3rem 0;
+}
+
+.ts-review-story-group {
+    margin-bottom: 2rem;
+}
+
+.ts-review-story-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 0.875rem;
+}
+
+.ts-review-story-title {
+    font-family: 'Inter', sans-serif;
+    font-size: 1rem;
+    font-weight: 600;
+    margin: 0;
+}
+
+.ts-review-submissions {
+    display: flex;
+    flex-direction: column;
+    gap: 0.875rem;
+}
+
+.ts-review-item {
+    background: #fff;
+    border-radius: 10px;
+    padding: 1rem 1.125rem;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.07);
+}
+
+.ts-review-item-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.ts-review-item-name {
+    font-weight: 600;
+    font-size: 0.9375rem;
+}
+
+.ts-review-item-date,
+.ts-review-item-images {
+    font-size: 0.8125rem;
+    color: var(--their-story-brand-muted, rgba(0,0,0,0.55));
+}
+
+.ts-review-item-preview {
+    font-size: 0.875rem;
+    line-height: 1.55;
+    color: rgba(0,0,0,0.7);
+    margin: 0 0 0.875rem;
+}
+
+.ts-review-item-actions {
+    display: flex;
+    gap: 0.5rem;
+}

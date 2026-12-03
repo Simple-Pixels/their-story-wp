@@ -918,6 +918,145 @@
         // Helpers
         // -----------------------------------------------------------------------
 
+        // ---- Dashboard tab switching ----
+        var tabBtns = document.querySelectorAll('.ts-dashboard-tab');
+        var tabPanels = document.querySelectorAll('[id^="ts-tab-panel-"]');
+        tabBtns.forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                var target = btn.dataset.tsTab;
+                tabBtns.forEach(function(b) {
+                    b.classList.toggle('ts-dashboard-tab--active', b.dataset.tsTab === target);
+                    b.setAttribute('aria-selected', b.dataset.tsTab === target ? 'true' : 'false');
+                });
+                tabPanels.forEach(function(panel) {
+                    var show = panel.id === 'ts-tab-panel-' + target;
+                    if (show) panel.removeAttribute('hidden');
+                    else panel.setAttribute('hidden', '');
+                });
+            });
+        });
+
+        // ---- Review tab: individual approve / decline ----
+        document.addEventListener('click', function(e) {
+            var btn = e.target.closest('.ts-review-approve, .ts-review-decline');
+            if (!btn) return;
+            var action = btn.dataset.action;
+            var submissionId = btn.dataset.submissionId;
+            if (!submissionId) return;
+
+            var label = action === 'approve' ? 'approve' : 'decline';
+            if (!confirm('Are you sure you want to ' + label + ' this submission?')) return;
+
+            var original = btn.textContent;
+            btn.disabled = true;
+            btn.textContent = 'Processing…';
+
+            var body = new URLSearchParams({
+                action: 'their_story_moderate_submission',
+                submission_id: submissionId,
+                moderate_action: action,
+                nonce: theirStoryAdmin.moderateNonce
+            });
+
+            fetch(theirStoryAdmin.ajaxUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: body.toString()
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(res) {
+                if (res.success) {
+                    var item = btn.closest('.ts-review-item');
+                    if (item) {
+                        item.style.transition = 'opacity 0.3s';
+                        item.style.opacity = '0';
+                        setTimeout(function() {
+                            item.remove();
+                            // Update badge count
+                            updateReviewBadge(-1);
+                            // Remove story group if empty
+                            var storyGroup = document.querySelector('.ts-review-story-group[data-story-id]');
+                            document.querySelectorAll('.ts-review-story-group').forEach(function(g) {
+                                if (!g.querySelector('.ts-review-item')) g.remove();
+                            });
+                            if (!document.querySelector('.ts-review-item')) {
+                                var panel = document.getElementById('ts-tab-panel-review');
+                                if (panel) panel.innerHTML = '<div class="their-story-empty ts-review-empty"><p class="their-story-empty-text">No submissions waiting for review.</p></div>';
+                            }
+                        }, 300);
+                    }
+                } else {
+                    alert(res.data && res.data.message ? res.data.message : 'Error processing request.');
+                    btn.disabled = false;
+                    btn.textContent = original;
+                }
+            })
+            .catch(function() {
+                alert('An error occurred. Please try again.');
+                btn.disabled = false;
+                btn.textContent = original;
+            });
+        });
+
+        // ---- Review tab: bulk approve per story ----
+        document.addEventListener('click', function(e) {
+            var btn = e.target.closest('.ts-bulk-approve-btn');
+            if (!btn) return;
+            var storyId = btn.dataset.storyId;
+            if (!storyId) return;
+
+            if (!confirm('Are you sure you want to approve all pending submissions for this story?')) return;
+
+            var original = btn.textContent;
+            btn.disabled = true;
+            btn.textContent = 'Approving…';
+
+            var body = new URLSearchParams({
+                action: 'their_story_bulk_approve_submissions',
+                story_id: storyId,
+                nonce: theirStoryAdmin.bulkApproveNonce
+            });
+
+            fetch(theirStoryAdmin.ajaxUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: body.toString()
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(res) {
+                if (res.success) {
+                    var group = btn.closest('.ts-review-story-group');
+                    if (group) {
+                        var count = group.querySelectorAll('.ts-review-item').length;
+                        updateReviewBadge(-count);
+                        group.remove();
+                    }
+                    if (!document.querySelector('.ts-review-item')) {
+                        var panel = document.getElementById('ts-tab-panel-review');
+                        if (panel) panel.innerHTML = '<div class="their-story-empty ts-review-empty"><p class="their-story-empty-text">No submissions waiting for review.</p></div>';
+                    }
+                } else {
+                    alert(res.data && res.data.message ? res.data.message : 'Error approving submissions.');
+                    btn.disabled = false;
+                    btn.textContent = original;
+                }
+            })
+            .catch(function() {
+                alert('An error occurred. Please try again.');
+                btn.disabled = false;
+                btn.textContent = original;
+            });
+        });
+
+        function updateReviewBadge(delta) {
+            var badge = document.querySelector('.ts-dashboard-tab[data-ts-tab="review"] .ts-tab-badge');
+            if (!badge) return;
+            var current = parseInt(badge.textContent, 10) || 0;
+            var next = current + delta;
+            if (next <= 0) badge.remove();
+            else badge.textContent = next;
+        }
+
         function escHtml(str) {
             var d = document.createElement('div');
             d.appendChild(document.createTextNode(String(str)));

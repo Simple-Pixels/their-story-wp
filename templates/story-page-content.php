@@ -7,16 +7,17 @@ global $post;
 $story_id = $post->ID;
 $current_user = wp_get_current_user();
 $storyteller_id = get_post_meta($story_id, '_storyteller_id', true);
-$can_moderate = in_array('administrator', $current_user->roles);
+$is_admin       = in_array('administrator', $current_user->roles);
 $is_storyteller = in_array('storyteller', $current_user->roles) && ($storyteller_id == $current_user->ID);
+$can_moderate   = $is_admin || $is_storyteller;
 $can_close_story = $can_moderate || $is_storyteller;
 $is_story_closed = Their_Story::story_is_closed($story_id);
 
-$all_submissions = Their_Story::get_story_submissions_static($story_id, false);
-$approved_submissions = Their_Story::get_story_submissions_static($story_id, true);
-$pending_submissions = array_filter($all_submissions, function ($sub) {
-    return $sub->post_status === 'pending';
-});
+$all_submissions          = Their_Story::get_story_submissions_static($story_id, false);
+$approved_submissions     = Their_Story::get_story_submissions_static($story_id, true);
+// Admin sees unreviewed submissions; storyteller sees admin-approved ones awaiting their review.
+$pending_submissions          = array_filter($all_submissions, function ($sub) { return $sub->post_status === 'pending'; });
+$customer_pending_submissions = array_filter($all_submissions, function ($sub) { return $sub->post_status === 'draft'; });
 
 $unique_link = get_post_meta($story_id, '_story_unique_link', true);
 $story_url = get_permalink($story_id);
@@ -102,12 +103,11 @@ $contribution_inviter = $storyteller ? $storyteller->display_name : __('the orga
     </section>
     <?php endif; ?>
 
-    <?php if ($can_moderate && !empty($pending_submissions) && !$is_story_closed) : ?>
-    <section class="their-story-moderation-section their-story-flow-section" aria-labelledby="their-story-pending-heading">
-        <h2 id="their-story-pending-heading" class="their-story-section-title"><?php echo esc_html__('Pending submissions', 'their-story'); ?></h2>
-        <p class="their-story-section-lede"><?php echo esc_html__('Review and approve messages before they appear below.', 'their-story'); ?></p>
+    <?php
+    if ( ! function_exists('their_story_render_pending_list') ) :
+    function their_story_render_pending_list($submissions, $story_id, $approve_label, $decline_label, $approve_all_label) { ?>
         <div class="their-story-pending-list">
-            <?php foreach ($pending_submissions as $submission) :
+            <?php foreach ($submissions as $submission) :
                 $submission_name = $submission->submission_name ? $submission->submission_name : get_post_meta($submission->ID, '_submission_name', true);
                 $image_ids = isset($submission->submission_image_ids) ? $submission->submission_image_ids : array();
                 ?>
@@ -119,44 +119,62 @@ $contribution_inviter = $storyteller ? $storyteller->display_name : __('the orga
                         </div>
                         <div class="their-story-submission-message">
                             <?php
-                            $content = $submission->post_content;
-                            $lines = explode("\n", $content);
-                            $lines = array_map('trim', $lines);
-                            $lines = array_filter($lines, function ($line) {
-                                return $line !== '';
-                            });
-                            $content = implode("\n", $lines);
-                            $content = nl2br($content);
-                            echo wp_kses_post($content);
+                            $content = wp_strip_all_tags($submission->post_content);
+                            $lines   = array_filter(array_map('trim', explode("\n", $content)));
+                            echo nl2br(esc_html(implode("\n", $lines)));
                             ?>
                         </div>
                         <?php if (!empty($image_ids)) : ?>
                             <div class="their-story-submission-gallery">
                                 <?php foreach ($image_ids as $image_id) :
-                                    $image_url = wp_get_attachment_image_url($image_id, 'medium');
+                                    $image_url      = wp_get_attachment_image_url($image_id, 'medium');
                                     $full_image_url = wp_get_attachment_image_url($image_id, 'full');
-                                    if ($image_url) :
-                                        ?>
+                                    if ($image_url) : ?>
                                     <div class="their-story-gallery-item">
                                         <img src="<?php echo esc_url($image_url); ?>" alt="<?php echo esc_attr($submission_name); ?>" class="their-story-gallery-image" data-full-image="<?php echo esc_url($full_image_url); ?>" />
                                     </div>
-                                        <?php
-                                    endif;
+                                    <?php endif;
                                 endforeach; ?>
                             </div>
                         <?php endif; ?>
                     </div>
                     <div class="their-story-submission-actions">
-                        <button type="button" class="their-story-btn their-story-btn-approve" data-action="approve">
-                            <?php echo esc_html__('Approve', 'their-story'); ?>
-                        </button>
-                        <button type="button" class="their-story-btn their-story-btn-delete" data-action="delete">
-                            <?php echo esc_html__('Delete', 'their-story'); ?>
-                        </button>
+                        <button type="button" class="their-story-btn their-story-btn-approve" data-action="approve"><?php echo esc_html($approve_label); ?></button>
+                        <button type="button" class="their-story-btn their-story-btn-delete" data-action="delete"><?php echo esc_html($decline_label); ?></button>
                     </div>
                 </div>
             <?php endforeach; ?>
         </div>
+        <div class="their-story-bulk-actions">
+            <button type="button" id="their-story-approve-all-btn" class="their-story-btn their-story-btn-primary" data-story-id="<?php echo esc_attr($story_id); ?>">
+                <?php echo esc_html($approve_all_label); ?>
+            </button>
+        </div>
+    <?php }
+    endif;
+    ?>
+
+    <?php if ($is_admin && !empty($pending_submissions) && !$is_story_closed) : ?>
+    <section class="their-story-moderation-section their-story-flow-section" aria-labelledby="their-story-pending-heading">
+        <h2 id="their-story-pending-heading" class="their-story-section-title"><?php esc_html_e('Pending submissions', 'their-story'); ?></h2>
+        <p class="their-story-section-lede"><?php esc_html_e('Review these before they are sent to the customer for approval.', 'their-story'); ?></p>
+        <?php their_story_render_pending_list($pending_submissions, $story_id,
+            __('Pass to customer', 'their-story'),
+            __('Decline', 'their-story'),
+            __('Pass all to customer', 'their-story')
+        ); ?>
+    </section>
+    <?php endif; ?>
+
+    <?php if ($is_storyteller && !empty($customer_pending_submissions) && !$is_story_closed) : ?>
+    <section class="their-story-moderation-section their-story-flow-section" aria-labelledby="their-story-customer-pending-heading">
+        <h2 id="their-story-customer-pending-heading" class="their-story-section-title"><?php esc_html_e('Submissions awaiting your approval', 'their-story'); ?></h2>
+        <p class="their-story-section-lede"><?php esc_html_e('These have been reviewed by our team. Approve the ones you\'d like to include.', 'their-story'); ?></p>
+        <?php their_story_render_pending_list($customer_pending_submissions, $story_id,
+            __('Approve', 'their-story'),
+            __('Decline', 'their-story'),
+            __('Approve All', 'their-story')
+        ); ?>
     </section>
     <?php endif; ?>
 
@@ -308,3 +326,28 @@ $contribution_inviter = $storyteller ? $storyteller->display_name : __('the orga
     </div>
 
 </div>
+
+<?php if ($is_storyteller && !$is_story_closed) : ?>
+<div id="their-story-close-warning-modal" class="their-story-modal" aria-hidden="true" hidden>
+    <div class="their-story-modal-backdrop" tabindex="-1" id="their-story-close-warning-backdrop"></div>
+    <div class="their-story-modal-panel" role="dialog" aria-modal="true" aria-labelledby="their-story-close-warning-title" style="max-width:440px;">
+        <div class="their-story-modal-header">
+            <h2 id="their-story-close-warning-title" class="their-story-modal-title" style="font-family:'Diolce',Georgia,serif;font-style:italic;"><?php esc_html_e('Submissions awaiting approval', 'their-story'); ?></h2>
+        </div>
+        <div class="their-story-modal-body">
+            <p id="their-story-close-warning-msg"></p>
+        </div>
+        <div class="their-story-modal-actions" style="display:flex;gap:0.75rem;flex-wrap:wrap;padding:20px;">
+            <button type="button" id="their-story-close-approve-all-btn" class="their-story-btn their-story-btn-primary" style="flex:1;">
+                <?php esc_html_e('Approve all &amp; close', 'their-story'); ?>
+            </button>
+            <button type="button" id="their-story-close-anyway-btn" class="their-story-btn their-story-btn-secondary" style="flex:1;">
+                <?php esc_html_e('Close anyway', 'their-story'); ?>
+            </button>
+            <button type="button" id="their-story-close-cancel-btn" class="their-story-btn their-story-btn-outline" style="width:100%;">
+                <?php esc_html_e('Cancel', 'their-story'); ?>
+            </button>
+        </div>
+    </div>
+</div>
+<?php endif; ?>

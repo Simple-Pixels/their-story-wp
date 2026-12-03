@@ -186,7 +186,8 @@
                         ? 'Are you sure you want to approve this submission?'
                         : 'Are you sure you want to delete this submission? This cannot be undone.';
 
-                    if (!confirm(confirmMessage)) return;
+                    const confirmLabel = action === 'approve' ? 'approve' : 'decline';
+                    if (!confirm('Are you sure you want to ' + confirmLabel + ' this submission?')) return;
 
                     const originalText = btn.textContent;
                     btn.disabled = true;
@@ -209,11 +210,21 @@
                         if (response.success) {
                             const el = submissionItem || btn.closest('.their-story-submission-item');
                             if (el) {
+                                const section = el.closest('.their-story-moderation-section');
                                 el.style.opacity = '0';
                                 el.style.transition = 'opacity 0.3s';
                                 setTimeout(function() {
                                     el.remove();
-                                    if (action === 'approve') location.reload();
+                                    if (action === 'approve') {
+                                        location.reload();
+                                    } else if (section) {
+                                        const remaining = section.querySelectorAll('.their-story-submission-item');
+                                        if (remaining.length === 0) {
+                                            section.style.transition = 'opacity 0.3s';
+                                            section.style.opacity = '0';
+                                            setTimeout(function() { section.remove(); }, 300);
+                                        }
+                                    }
                                 }, 300);
                             }
                         } else {
@@ -227,6 +238,45 @@
                         btn.disabled = false;
                         btn.textContent = originalText;
                     });
+                });
+            });
+        }
+
+        const approveAllBtn = document.getElementById('their-story-approve-all-btn');
+        if (approveAllBtn && theirStoryFrontend.canModerate) {
+            approveAllBtn.addEventListener('click', function() {
+                const storyId = approveAllBtn.dataset.storyId;
+                if (!confirm('Are you sure you want to approve all pending submissions?')) return;
+
+                const originalText = approveAllBtn.textContent;
+                approveAllBtn.disabled = true;
+                approveAllBtn.textContent = 'Approving...';
+
+                const body = new URLSearchParams({
+                    action: 'their_story_bulk_approve_submissions',
+                    story_id: storyId,
+                    nonce: theirStoryFrontend.bulkApproveNonce
+                });
+
+                fetch(theirStoryFrontend.ajaxUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: body.toString()
+                })
+                .then(function(response) { return response.json(); })
+                .then(function(response) {
+                    if (response.success) {
+                        location.reload();
+                    } else {
+                        alert(response.data.message || 'Error approving submissions.');
+                        approveAllBtn.disabled = false;
+                        approveAllBtn.textContent = originalText;
+                    }
+                })
+                .catch(function() {
+                    alert('An error occurred. Please try again.');
+                    approveAllBtn.disabled = false;
+                    approveAllBtn.textContent = originalText;
                 });
             });
         }
@@ -343,42 +393,119 @@
         }
 
         const closeStoryBtn = document.getElementById('close-story-btn');
-        if (closeStoryBtn && theirStoryFrontend.canCloseStory) {
-            closeStoryBtn.addEventListener('click', function() {
-                if (!confirm('Are you sure you want to close this story? This will prevent any more messages from being added.')) {
-                    return;
-                }
+        const closeWarningModal = document.getElementById('their-story-close-warning-modal');
 
-                const originalText = closeStoryBtn.textContent;
-                closeStoryBtn.disabled = true;
-                closeStoryBtn.textContent = 'Closing...';
+        function doCloseStory() {
+            const originalText = closeStoryBtn.textContent;
+            closeStoryBtn.disabled = true;
+            closeStoryBtn.textContent = 'Closing...';
 
-                const body = new URLSearchParams({
-                    action: 'their_story_close_story',
-                    story_id: theirStoryFrontend.storyId,
-                    nonce: theirStoryFrontend.closeNonce
-                });
+            const body = new URLSearchParams({
+                action: 'their_story_close_story',
+                story_id: theirStoryFrontend.storyId,
+                nonce: theirStoryFrontend.closeNonce
+            });
 
-                fetch(theirStoryFrontend.ajaxUrl, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                    body: body.toString()
-                })
-                .then(function(response) { return response.json(); })
-                .then(function(response) {
-                    if (response.success) {
-                        location.reload();
-                    } else {
-                        alert(response.data.message || 'Error closing story. Please try again.');
-                        closeStoryBtn.disabled = false;
-                        closeStoryBtn.textContent = originalText;
-                    }
-                })
-                .catch(function() {
-                    alert('An error occurred. Please try again.');
+            fetch(theirStoryFrontend.ajaxUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: body.toString()
+            })
+            .then(function(response) { return response.json(); })
+            .then(function(response) {
+                if (response.success) {
+                    location.reload();
+                } else {
+                    alert(response.data.message || 'Error closing story. Please try again.');
                     closeStoryBtn.disabled = false;
                     closeStoryBtn.textContent = originalText;
+                }
+            })
+            .catch(function() {
+                alert('An error occurred. Please try again.');
+                closeStoryBtn.disabled = false;
+                closeStoryBtn.textContent = originalText;
+            });
+        }
+
+        function openCloseWarning() {
+            const count = theirStoryFrontend.pendingCustomerApprovals || 0;
+            const msg = document.getElementById('their-story-close-warning-msg');
+            if (msg) {
+                msg.textContent = count === 1
+                    ? 'You have 1 submission awaiting your approval. Would you like to approve it before closing?'
+                    : 'You have ' + count + ' submissions awaiting your approval. Would you like to approve them before closing?';
+            }
+            closeWarningModal.removeAttribute('hidden');
+            closeWarningModal.setAttribute('aria-hidden', 'false');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeCloseWarning() {
+            if (!closeWarningModal) return;
+            closeWarningModal.setAttribute('hidden', '');
+            closeWarningModal.setAttribute('aria-hidden', 'true');
+            document.body.style.overflow = '';
+        }
+
+        if (closeStoryBtn && theirStoryFrontend.canCloseStory) {
+            closeStoryBtn.addEventListener('click', function() {
+                const pending = theirStoryFrontend.pendingCustomerApprovals || 0;
+                if (pending > 0 && closeWarningModal) {
+                    openCloseWarning();
+                } else {
+                    if (!confirm('Are you sure you want to close this story? This will prevent any more messages from being added.')) return;
+                    doCloseStory();
+                }
+            });
+        }
+
+        if (closeWarningModal) {
+            document.getElementById('their-story-close-cancel-btn') &&
+                document.getElementById('their-story-close-cancel-btn').addEventListener('click', closeCloseWarning);
+
+            document.getElementById('their-story-close-anyway-btn') &&
+                document.getElementById('their-story-close-anyway-btn').addEventListener('click', function() {
+                    closeCloseWarning();
+                    doCloseStory();
                 });
+
+            document.getElementById('their-story-close-approve-all-btn') &&
+                document.getElementById('their-story-close-approve-all-btn').addEventListener('click', function() {
+                    var btn = this;
+                    btn.disabled = true;
+                    btn.textContent = 'Approving...';
+
+                    var body = new URLSearchParams({
+                        action: 'their_story_bulk_approve_submissions',
+                        story_id: theirStoryFrontend.storyId,
+                        nonce: theirStoryFrontend.bulkApproveNonce
+                    });
+
+                    fetch(theirStoryFrontend.ajaxUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                        body: body.toString()
+                    })
+                    .then(function(r) { return r.json(); })
+                    .then(function(res) {
+                        closeCloseWarning();
+                        doCloseStory();
+                    })
+                    .catch(function() {
+                        alert('Error approving submissions. Please try again.');
+                        btn.disabled = false;
+                        btn.textContent = 'Approve all & close';
+                    });
+                });
+
+            document.getElementById('their-story-close-warning-backdrop') &&
+                document.getElementById('their-story-close-warning-backdrop').addEventListener('click', closeCloseWarning);
+
+            document.addEventListener('keydown', function(e) {
+                if (e.key === 'Escape' && closeWarningModal && !closeWarningModal.hasAttribute('hidden')) {
+                    closeCloseWarning();
+                }
             });
         }
         
